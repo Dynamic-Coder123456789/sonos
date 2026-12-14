@@ -1,0 +1,6 @@
+{
+  "name": "Helios Investments",
+  "description": "Investment portfolio dashboard with live watchlist, asset holdings, AI-driven insights, and interactive performance analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

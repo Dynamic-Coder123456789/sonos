@@ -1,0 +1,293 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidIconKey(key) {
+      return key is string
+        && key.size() >= 1
+        && key.size() <= 16
+        && key in ['focus', 'flame', 'droplet', 'book', 'sun', 'bolt', 'heart'];
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, pathUid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'dailyTargetCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'dailyTargetCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == pathUid
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && data.dailyTargetCount is int
+        && data.dailyTargetCount >= 1
+        && data.dailyTargetCount <= 50
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabit(data, pathId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'codeLabel', 'category', 'iconKey',
+          'cadence', 'completedToday', 'streakDays', 'consistencyPct',
+          'priorityRank', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'codeLabel', 'category', 'iconKey',
+          'cadence', 'completedToday', 'streakDays', 'consistencyPct',
+          'priorityRank', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == pathId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 64
+        && data.codeLabel is string
+        && data.codeLabel.size() >= 2
+        && data.codeLabel.size() <= 24
+        && data.category is string
+        && data.category.size() <= 24
+        && data.category in ['Deep Work', 'Health', 'Mindfulness', 'Learning', 'Routine']
+        && isValidIconKey(data.iconKey)
+        && data.cadence is string
+        && data.cadence.size() <= 16
+        && data.cadence in ['Daily', 'Weekdays', 'Weekends']
+        && data.completedToday is bool
+        && data.streakDays is int
+        && data.streakDays >= 0
+        && data.streakDays <= 3650
+        && data.consistencyPct is number
+        && data.consistencyPct >= 0
+        && data.consistencyPct <= 100
+        && data.priorityRank is int
+        && data.priorityRank >= 1
+        && data.priorityRank <= 999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyGoal(data, pathId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'codeTag', 'iconKey',
+          'currentValue', 'targetValue', 'stepValue', 'unit',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'codeTag', 'iconKey',
+          'currentValue', 'targetValue', 'stepValue', 'unit',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == pathId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 48
+        && data.codeTag is string
+        && data.codeTag.size() >= 2
+        && data.codeTag.size() <= 16
+        && isValidIconKey(data.iconKey)
+        && data.currentValue is number
+        && data.currentValue >= 0
+        && data.currentValue <= 100000
+        && data.targetValue is number
+        && data.targetValue >= 1
+        && data.targetValue <= 100000
+        && data.stepValue is number
+        && data.stepValue > 0
+        && data.stepValue <= 1000
+        && data.unit is string
+        && data.unit.size() >= 1
+        && data.unit.size() <= 16
+        && data.status is string
+        && data.status.size() <= 16
+        && data.status in ['active', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCheckin(data, pathId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'dateKey', 'completionScore',
+          'habitsDone', 'habitsTotal', 'goalsDone', 'goalsTotal',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'dateKey', 'completionScore',
+          'habitsDone', 'habitsTotal', 'goalsDone', 'goalsTotal',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == pathId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.dateKey is string
+        && data.dateKey.size() == 10
+        && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.completionScore is number
+        && data.completionScore >= 0
+        && data.completionScore <= 100
+        && data.habitsDone is int
+        && data.habitsDone >= 0
+        && data.habitsDone <= 200
+        && data.habitsTotal is int
+        && data.habitsTotal >= 0
+        && data.habitsTotal <= 200
+        && data.goalsDone is int
+        && data.goalsDone >= 0
+        && data.goalsDone <= 200
+        && data.goalsTotal is int
+        && data.goalsTotal >= 0
+        && data.goalsTotal <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // PII-Isolated User Profiles (No list allowed)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'dailyTargetCount', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // Habits
+    match /habits/{habitId} {
+      allow get: if isValidId(habitId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(habitId)
+        && isValidHabit(incoming(), habitId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(habitId)
+        && existing().ownerId == request.auth.uid
+        && isValidHabit(incoming(), habitId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Toggle daily completion & streak metrics
+          incoming().diff(existing()).affectedKeys().hasOnly(['completedToday', 'streakDays', 'consistencyPct', 'updatedAt']) ||
+          // Action 2: Edit habit definition
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'codeLabel', 'category', 'iconKey', 'cadence', 'priorityRank', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(habitId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Daily Goals (Terminal status = 'archived')
+    match /goals/{goalId} {
+      allow get: if isValidId(goalId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(goalId)
+        && isValidDailyGoal(incoming(), goalId)
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(goalId)
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'archived'
+        && isValidDailyGoal(incoming(), goalId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Log progress increment/decrement
+          (incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['currentValue', 'updatedAt'])) ||
+          // Action 2: Edit goal target or labels
+          (incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'codeTag', 'iconKey', 'targetValue', 'stepValue', 'unit', 'updatedAt'])) ||
+          // Action 3: Archive goal (terminal)
+          (incoming().status == 'archived' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isVerifiedUser() && isValidId(goalId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Consistency Snapshots
+    match /checkins/{checkinId} {
+      allow get: if isValidId(checkinId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(checkinId)
+        && isValidCheckin(incoming(), checkinId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(checkinId)
+        && existing().ownerId == request.auth.uid
+        && isValidCheckin(incoming(), checkinId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().dateKey == existing().dateKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'completionScore', 'habitsDone', 'habitsTotal', 'goalsDone', 'goalsTotal', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
