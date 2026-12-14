@@ -195,6 +195,19 @@ export function useHabitStore() {
     [commitVault],
   );
 
+  const updateProfileAvatar = useCallback(
+    (avatarDataUrl: string | null) => {
+      commitVault((prev) => ({
+        ...prev,
+        profileAvatar: avatarDataUrl,
+      }));
+      setStatusMessage(
+        avatarDataUrl ? 'Profile picture saved locally.' : 'Profile picture reset to default.',
+      );
+    },
+    [commitVault],
+  );
+
   const startNewDay = useCallback(() => {
     const todayKey = getTodayDateKey();
     commitVault((prev) => {
@@ -225,6 +238,7 @@ export function useHabitStore() {
       vault.habits,
       vault.goals,
       vault.history,
+      vault.profileAvatar,
     );
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -248,6 +262,7 @@ export function useHabitStore() {
       commitVault((prev) => ({
         ...prev,
         profileName: parsed.data.profileName,
+        profileAvatar: parsed.data.profileAvatar ?? null,
         habits: parsed.data.habits,
         goals: parsed.data.goals,
         history: parsed.data.history,
@@ -260,6 +275,7 @@ export function useHabitStore() {
 
   return {
     profileName: vault.profileName,
+    profileAvatar: vault.profileAvatar,
     habits: vault.habits,
     goals: vault.goals,
     history: vault.history,
@@ -273,6 +289,7 @@ export function useHabitStore() {
     deleteHabit,
     deleteGoal,
     updateProfileName,
+    updateProfileAvatar,
     startNewDay,
     restoreStarterRoutine,
     exportBackup,

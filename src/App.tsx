@@ -26,6 +26,7 @@ const PANEL_EASE = [0.16, 1, 0.3, 1] as const;
 function HabitDashboard() {
   const {
     profileName,
+    profileAvatar,
     habits,
     goals,
     history,
@@ -38,6 +39,7 @@ function HabitDashboard() {
     deleteHabit,
     deleteGoal,
     updateProfileName,
+    updateProfileAvatar,
     startNewDay,
     restoreStarterRoutine,
     exportBackup,
@@ -93,6 +95,7 @@ function HabitDashboard() {
           <main className="flex-1 min-w-0 min-h-0 flex flex-col justify-between gap-3 py-0.5 pr-0 sm:pr-0.5">
             <Header
               profileName={profileName}
+              profileAvatar={profileAvatar}
               activeTab={activeTab}
               onSelectTab={(tab) => {
                 setActiveTab(tab);
@@ -223,6 +226,7 @@ function HabitDashboard() {
                     section={activeSection}
                     workspaceTab={activeTab}
                     profileName={profileName}
+                    profileAvatar={profileAvatar}
                     habits={habits}
                     goals={goals}
                     history={history}
@@ -241,6 +245,7 @@ function HabitDashboard() {
                     }
                     onOpenCreate={(mode) => setDrawerPayload({ kind: 'create', mode })}
                     onUpdateProfileName={updateProfileName}
+                    onUpdateProfileAvatar={updateProfileAvatar}
                     onStartNewDay={startNewDay}
                     onRestoreStarter={restoreStarterRoutine}
                     onExportBackup={exportBackup}

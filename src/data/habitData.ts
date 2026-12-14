@@ -110,6 +110,7 @@ export interface LocalBackupPayload {
   version: 1;
   exportedAt: string;
   profileName: string;
+  profileAvatar?: string | null;
   habits: HabitItem[];
   goals: DailyGoalItem[];
   history: DailyHistoryEntry[];

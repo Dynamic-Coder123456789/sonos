@@ -15,6 +15,7 @@ const LS_STATE_KEY = 'sonos_habits_state_v1';
 export interface LocalVaultState {
   version: 1;
   profileName: string;
+  profileAvatar: string | null;
   habits: HabitItem[];
   goals: DailyGoalItem[];
   history: DailyHistoryEntry[];
@@ -30,6 +31,7 @@ export function createDefaultVaultState(): LocalVaultState {
   return {
     version: 1,
     profileName: 'Nadia Rachel',
+    profileAvatar: null,
     habits: INITIAL_HABITS,
     goals: INITIAL_DAILY_GOALS,
     history: [],
@@ -52,6 +54,10 @@ export function readMirrorSync(): LocalVaultState {
         typeof parsed.profileName === 'string' && parsed.profileName.trim()
           ? parsed.profileName
           : 'Nadia Rachel',
+      profileAvatar:
+        typeof parsed.profileAvatar === 'string' && parsed.profileAvatar.startsWith('data:image/')
+          ? parsed.profileAvatar
+          : null,
       habits: parsed.habits,
       goals: parsed.goals,
       history: Array.isArray(parsed.history) ? parsed.history : [],
@@ -112,6 +118,10 @@ export async function loadVaultFromIndexedDb(): Promise<LocalVaultState | null> 
               typeof val.profileName === 'string' && val.profileName.trim()
                 ? val.profileName
                 : 'Nadia Rachel',
+            profileAvatar:
+              typeof val.profileAvatar === 'string' && val.profileAvatar.startsWith('data:image/')
+                ? val.profileAvatar
+                : null,
             habits: val.habits,
             goals: val.goals,
             history: Array.isArray(val.history) ? val.history : [],

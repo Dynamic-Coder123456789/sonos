@@ -1,6 +1,6 @@
 import { Bell, Menu, Plus, Search, Settings } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type {
   DailyGoalItem,
   HabitItem,
@@ -11,6 +11,7 @@ import { formatGoalValue } from '../utils/habitLogic';
 
 interface HeaderProps {
   profileName: string;
+  profileAvatar: string | null;
   activeTab: WorkspaceTab;
   onSelectTab: (tab: WorkspaceTab) => void;
   searchQuery: string;
@@ -31,6 +32,7 @@ const SPRING_PILL = { type: 'spring', stiffness: 400, damping: 30 } as const;
 
 export function Header({
   profileName,
+  profileAvatar,
   activeTab,
   onSelectTab,
   searchQuery,
@@ -45,6 +47,10 @@ export function Header({
   goals,
 }: HeaderProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [profileAvatar]);
 
   const firstName = profileName.split(' ')[0] || 'Nadia';
   const initials = profileName
@@ -149,7 +155,7 @@ export function Header({
             <div className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 overflow-hidden rounded-full border border-white/15 bg-[#2A2229] flex items-center justify-center">
               {!avatarFailed ? (
                 <img
-                  src="/assets/nadia-avatar.png"
+                  src={profileAvatar || '/assets/nadia-avatar.png'}
                   alt={profileName}
                   referrerPolicy="no-referrer"
                   onError={() => setAvatarFailed(true)}

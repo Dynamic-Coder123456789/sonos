@@ -15,6 +15,7 @@ import {
   filterHabits,
   getGoalProgressPct,
   parseAndValidateBackupPayload,
+  sanitizeAvatarDataUrl,
   serializeBackupPayload,
   stepDailyGoal,
   validateDailyGoalInput,
@@ -90,13 +91,24 @@ test('advanceToNewDay archives score, resets daily flags, and preserves active s
 });
 
 test('serializeBackupPayload and parseAndValidateBackupPayload round-trip safely and reject invalid JSON', () => {
-  const raw = serializeBackupPayload('Nadia Rachel', INITIAL_HABITS, INITIAL_DAILY_GOALS, []);
+  const sampleAvatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const raw = serializeBackupPayload(
+    'Nadia Rachel',
+    INITIAL_HABITS,
+    INITIAL_DAILY_GOALS,
+    [],
+    sampleAvatar,
+  );
   const parsed = parseAndValidateBackupPayload(raw);
   assert.equal(parsed.ok, true);
   if (parsed.ok) {
     assert.equal(parsed.data.habits.length, INITIAL_HABITS.length);
     assert.equal(parsed.data.goals.length, INITIAL_DAILY_GOALS.length);
+    assert.equal(parsed.data.profileAvatar, sampleAvatar);
   }
+
+  assert.equal(sanitizeAvatarDataUrl('data:image/svg+xml;base64,PHN2Zz4='), null);
+  assert.equal(sanitizeAvatarDataUrl('javascript:alert(1)'), null);
 
   const invalid = parseAndValidateBackupPayload('{"version": 99}');
   assert.equal(invalid.ok, false);

@@ -1,11 +1,13 @@
 import {
   ArrowLeft,
+  Camera,
   Check,
   Download,
   HardDrive,
   Plus,
   RotateCcw,
   Sunrise,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -17,6 +19,7 @@ import type {
   NavSection,
   WorkspaceTab,
 } from '../data/habitData';
+import { processProfileAvatarFile } from '../lib/avatarUpload';
 import { calculateDailyMomentum, formatGoalValue, getGoalProgressPct } from '../utils/habitLogic';
 import { HabitIcon } from './BrandIcons';
 
@@ -24,6 +27,7 @@ interface SectionViewProps {
   section: NavSection;
   workspaceTab: WorkspaceTab;
   profileName: string;
+  profileAvatar: string | null;
   habits: HabitItem[];
   goals: DailyGoalItem[];
   history: DailyHistoryEntry[];
@@ -35,6 +39,7 @@ interface SectionViewProps {
   onSelectGoal: (goal: DailyGoalItem) => void;
   onOpenCreate: (mode: 'habit' | 'goal') => void;
   onUpdateProfileName: (name: string) => void;
+  onUpdateProfileAvatar: (avatarDataUrl: string | null) => void;
   onStartNewDay: () => void;
   onRestoreStarter: () => void;
   onExportBackup: () => void;
@@ -47,6 +52,7 @@ export function SectionView({
   section,
   workspaceTab,
   profileName,
+  profileAvatar,
   habits,
   goals,
   history,
@@ -58,19 +64,27 @@ export function SectionView({
   onSelectGoal,
   onOpenCreate,
   onUpdateProfileName,
+  onUpdateProfileAvatar,
   onStartNewDay,
   onRestoreStarter,
   onExportBackup,
   onImportBackupJson,
 }: SectionViewProps) {
   const [nameDraft, setNameDraft] = useState(profileName);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [avatarPreviewFailed, setAvatarPreviewFailed] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const summary = calculateDailyMomentum(habits, goals);
   const title = section === 'Overview' ? `${workspaceTab} Workspace` : section;
 
   useEffect(() => {
     setNameDraft(profileName);
   }, [profileName]);
+
+  useEffect(() => {
+    setAvatarPreviewFailed(false);
+  }, [profileAvatar]);
 
   const handleSaveName = (e: FormEvent) => {
     e.preventDefault();
@@ -85,9 +99,23 @@ export function SectionView({
     e.target.value = '';
   };
 
+  const handleAvatarFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarError(null);
+    try {
+      const dataUrl = await processProfileAvatarFile(file);
+      onUpdateProfileAvatar(dataUrl);
+    } catch (err) {
+      setAvatarError(err instanceof Error ? err.message : 'Could not process image.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   return (
-    <section aria-label={title} className="space-y-4 pb-2">
-      <div className="helios-card rounded-[20px] p-5 flex flex-wrap items-center justify-between gap-4">
+    <section aria-label={title} className="space-y-3 pb-1">
+      <div className="helios-card rounded-[20px] p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-[18px] font-medium text-[#EFEAEF]">{title}</h2>
           <p className="helios-num mt-1 text-[12.5px] text-[#A298A0]">
@@ -123,8 +151,8 @@ export function SectionView({
 
       {/* Free Local Vault & Backup Panel (Settings & Support) */}
       {(section === 'Settings' || section === 'Support') && (
-        <div className="helios-decisions-card rounded-[20px] p-5 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="helios-decisions-card rounded-[20px] p-4 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1 max-w-xl">
               <div className="flex items-center gap-2 text-[15px] font-medium text-white">
                 <HardDrive className="h-4 w-4 text-[#E4BDD7]" />
@@ -138,6 +166,11 @@ export function SectionView({
               {statusMessage && (
                 <p role="status" className="text-[12px] font-medium text-[#E4BDD7]">
                   {statusMessage}
+                </p>
+              )}
+              {avatarError && (
+                <p role="alert" className="text-[12px] font-medium text-[#F4A6B8]">
+                  {avatarError}
                 </p>
               )}
             </div>
@@ -171,25 +204,76 @@ export function SectionView({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-            <form onSubmit={handleSaveName} className="flex flex-wrap items-center gap-2">
-              <label htmlFor="local-profile-name" className="text-[12px] text-[#CFC5CD]">
-                Display Name
-              </label>
-              <input
-                id="local-profile-name"
-                type="text"
-                value={nameDraft}
-                onChange={(e) => setNameDraft(e.target.value)}
-                className="rounded-full border border-white/20 bg-[#0D0A0E] px-3.5 py-1.5 text-[12.5px] text-white focus:border-[#C99BB9] focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="rounded-full border border-white/20 bg-white/[0.06] px-3.5 py-1.5 text-[12px] font-medium text-white hover:border-white/40 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C99BB9]"
-              >
-                Save Name
-              </button>
-            </form>
+          <div className="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Personal Profile Picture Upload */}
+              <div className="flex items-center gap-2.5">
+                <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-white/20 bg-[#2A2229] flex items-center justify-center">
+                  {!avatarPreviewFailed ? (
+                    <img
+                      src={profileAvatar || '/assets/nadia-avatar.png'}
+                      alt={`${profileName} avatar`}
+                      onError={() => setAvatarPreviewFailed(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-xs font-semibold text-[#EADCE6]">
+                      {profileName.slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  aria-label="Upload personal profile picture"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-3.5 py-1.5 text-[12px] font-medium text-white hover:border-[#C99BB9] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C99BB9]"
+                >
+                  <Camera className="h-3.5 w-3.5 text-[#E4BDD7]" />
+                  <span>Upload Photo</span>
+                </button>
+                {profileAvatar && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAvatarError(null);
+                      onUpdateProfileAvatar(null);
+                    }}
+                    aria-label="Remove custom profile picture"
+                    className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.03] px-3 py-1.5 text-[12px] font-medium text-[#BFB5BD] hover:text-white hover:border-white/30 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C99BB9]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Remove</span>
+                  </button>
+                )}
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleAvatarFileChange}
+                  className="hidden"
+                  aria-label="Choose profile picture file"
+                />
+              </div>
+
+              <form onSubmit={handleSaveName} className="flex flex-wrap items-center gap-2">
+                <label htmlFor="local-profile-name" className="text-[12px] text-[#CFC5CD]">
+                  Display Name
+                </label>
+                <input
+                  id="local-profile-name"
+                  type="text"
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  className="w-[132px] rounded-full border border-white/20 bg-[#0D0A0E] px-3 py-1.5 text-[12px] text-white focus:border-[#C99BB9] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="rounded-full border border-white/20 bg-white/[0.06] px-3.5 py-1.5 text-[12px] font-medium text-white hover:border-white/40 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C99BB9]"
+                >
+                  Save Name
+                </button>
+              </form>
+            </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -215,27 +299,27 @@ export function SectionView({
       )}
 
       {section === 'Settings' || section === 'Support' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="helios-card rounded-[20px] p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="helios-card rounded-[20px] p-4">
+            <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.08]">
               <h3 className="text-[14.5px] font-medium text-[#EFEAEF]">Daily Rollover History</h3>
               <span className="helios-num text-[12px] text-[#C699B7]">
                 {history.length} {history.length === 1 ? 'snapshot' : 'snapshots'}
               </span>
             </div>
-            <div className="mt-3 space-y-2">
+            <div className="mt-2.5 space-y-2">
               {history.length === 0 ? (
-                <p className="py-5 text-center text-[12.5px] text-[#A298A0]">
+                <p className="py-4 text-center text-[12px] text-[#A298A0]">
                   No archived days yet. Progress rolls over automatically at midnight or via Start New Day.
                 </p>
               ) : (
                 history.slice(0, 5).map((entry, idx) => (
                   <div
                     key={`${entry.dateKey}-${idx}`}
-                    className="helios-subcard rounded-[14px] px-4 py-2.5 flex items-center justify-between gap-3"
+                    className="helios-subcard rounded-[14px] px-3.5 py-2 flex items-center justify-between gap-3"
                   >
                     <div>
-                      <div className="helios-code-num text-[12.5px] font-medium text-white">
+                      <div className="helios-code-num text-[12px] font-medium text-white">
                         {entry.dateKey}
                       </div>
                       <div className="helios-num text-[11px] text-[#A298A0]">
@@ -243,7 +327,7 @@ export function SectionView({
                         {entry.goalsTotal} goals
                       </div>
                     </div>
-                    <span className="helios-num rounded-full border border-white/15 bg-white/[0.05] px-3 py-1 text-[12px] font-semibold text-[#E4BDD7]">
+                    <span className="helios-num rounded-full border border-white/15 bg-white/[0.05] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#E4BDD7]">
                       {entry.scorePct}%
                     </span>
                   </div>
@@ -252,22 +336,22 @@ export function SectionView({
             </div>
           </div>
 
-          <div className="helios-card rounded-[20px] p-5 flex flex-col justify-between gap-4">
+          <div className="helios-card rounded-[20px] p-4 flex flex-col justify-between gap-3">
             <div>
-              <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+              <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.08]">
                 <h3 className="text-[14.5px] font-medium text-[#EFEAEF]">How Local Storage Works</h3>
                 <span className="text-[11px] font-medium text-[#C699B7]">Vercel Static Ready</span>
               </div>
-              <ul className="mt-3 space-y-2.5 text-[12.5px] text-[#BFB5BD]">
-                <li className="helios-subcard rounded-[14px] px-3.5 py-2.5">
+              <ul className="mt-2.5 space-y-2 text-[12px] text-[#BFB5BD]">
+                <li className="helios-subcard rounded-[14px] px-3 py-2">
                   <span className="font-medium text-white">Instant Device Vault:</span> Every toggle
                   and goal step writes straight to IndexedDB with a synchronous localStorage mirror.
                 </li>
-                <li className="helios-subcard rounded-[14px] px-3.5 py-2.5">
+                <li className="helios-subcard rounded-[14px] px-3 py-2">
                   <span className="font-medium text-white">Zero Fees or Logins:</span> Runs 100% in
                   your browser on Vercel with no backend quotas, API keys, or domain allowlists.
                 </li>
-                <li className="helios-subcard rounded-[14px] px-3.5 py-2.5">
+                <li className="helios-subcard rounded-[14px] px-3 py-2">
                   <span className="font-medium text-white">Portable JSON Backups:</span> Use Export
                   Backup to move your streaks and daily snapshots between browsers or devices.
                 </li>

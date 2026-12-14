@@ -278,16 +278,28 @@ export function advanceToNewDay(
   };
 }
 
+const SAFE_AVATAR_DATA_URL_RE =
+  /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+
+export function sanitizeAvatarDataUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed.length > 450_000) return null;
+  return SAFE_AVATAR_DATA_URL_RE.test(trimmed) ? trimmed : null;
+}
+
 export function serializeBackupPayload(
   profileName: string,
   habits: HabitItem[],
   goals: DailyGoalItem[],
   history: DailyHistoryEntry[],
+  profileAvatar: string | null = null,
 ): string {
   const payload: LocalBackupPayload = {
     version: 1,
     exportedAt: new Date().toISOString(),
     profileName,
+    profileAvatar: sanitizeAvatarDataUrl(profileAvatar),
     habits,
     goals,
     history,
@@ -357,6 +369,7 @@ export function parseAndValidateBackupPayload(
         version: 1,
         exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
         profileName: safeProfileName,
+        profileAvatar: sanitizeAvatarDataUrl(parsed.profileAvatar),
         habits: safeHabits,
         goals: safeGoals,
         history: safeHistory,
