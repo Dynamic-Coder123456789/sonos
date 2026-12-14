@@ -97,6 +97,24 @@ export interface CoachSignalItem {
   category: 'Streak' | 'Focus' | 'Balance';
 }
 
+export interface DailyHistoryEntry {
+  dateKey: string; // YYYY-MM-DD
+  scorePct: number;
+  habitsDone: number;
+  habitsTotal: number;
+  goalsDone: number;
+  goalsTotal: number;
+}
+
+export interface LocalBackupPayload {
+  version: 1;
+  exportedAt: string;
+  profileName: string;
+  habits: HabitItem[];
+  goals: DailyGoalItem[];
+  history: DailyHistoryEntry[];
+}
+
 export const HISTORICAL_SCORE_BY_PERIOD: Record<
   Exclude<ScorePeriod, 'Today'>,
   { scorePct: number; subtitle: string }

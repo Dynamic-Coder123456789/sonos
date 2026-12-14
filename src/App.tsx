@@ -25,19 +25,23 @@ const PANEL_EASE = [0.16, 1, 0.3, 1] as const;
 
 function HabitDashboard() {
   const {
-    user,
-    authError,
+    profileName,
     habits,
     goals,
+    history,
+    statusMessage,
+    clearStatusMessage,
     toggleHabit,
     incrementGoal,
     createHabit,
     createGoal,
     deleteHabit,
     deleteGoal,
-    importStarterRoutine,
-    handleSignIn,
-    handleSignOut,
+    updateProfileName,
+    startNewDay,
+    restoreStarterRoutine,
+    exportBackup,
+    importBackupJson,
   } = useHabitStore();
 
   const [activeSection, setActiveSection] = useState<NavSection>('Overview');
@@ -80,6 +84,7 @@ function HabitDashboard() {
                 setActiveTab('Today');
               }
               setNotificationsOpen(false);
+              clearStatusMessage();
             }}
             mobileOpen={mobileMenuOpen}
             onCloseMobile={() => setMobileMenuOpen(false)}
@@ -87,7 +92,7 @@ function HabitDashboard() {
 
           <main className="flex-1 min-w-0 min-h-0 flex flex-col justify-between gap-3 py-0.5 pr-0 sm:pr-0.5">
             <Header
-              user={user}
+              profileName={profileName}
               activeTab={activeTab}
               onSelectTab={(tab) => {
                 setActiveTab(tab);
@@ -101,6 +106,7 @@ function HabitDashboard() {
               onOpenSection={(section) => {
                 setActiveSection(section);
                 setNotificationsOpen(false);
+                clearStatusMessage();
               }}
               onOpenMobileMenu={() => setMobileMenuOpen(true)}
               notificationsOpen={notificationsOpen}
@@ -119,9 +125,7 @@ function HabitDashboard() {
                   transition={{ duration: 0.24, ease: PANEL_EASE }}
                   className="flex-1 min-h-0 grid grid-cols-1 lg:grid-rows-[minmax(0,1.08fr)_minmax(0,0.92fr)] gap-3"
                 >
-                  {/* Middle 3-Column Bento Grid tuned so habit names remain untruncated at 1280px */}
                   <div className="min-h-0 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[0.92fr_1.06fr_1.02fr] gap-3 items-stretch">
-                    {/* Column 1: Daily Momentum + Momentum Powered by Rhythm */}
                     <div className="min-h-0 grid grid-rows-[auto_1fr] lg:grid-rows-[0.41fr_0.59fr] gap-3">
                       <motion.div
                         initial={{ opacity: 0, y: 10 }}
@@ -156,7 +160,6 @@ function HabitDashboard() {
                       </motion.div>
                     </div>
 
-                    {/* Column 2: Habit Streaks */}
                     <motion.div
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -167,7 +170,7 @@ function HabitDashboard() {
                         habits={visibleHabits}
                         activeFilter={habitFilter}
                         onSelectFilter={setHabitFilter}
-                        onToggleHabit={(id) => void toggleHabit(id)}
+                        onToggleHabit={toggleHabit}
                         onSelectHabit={(habit) =>
                           setDrawerPayload({ kind: 'habit', habitId: habit.id })
                         }
@@ -175,7 +178,6 @@ function HabitDashboard() {
                       />
                     </motion.div>
 
-                    {/* Column 3: Daily Goals 2x2 */}
                     <motion.div
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -185,7 +187,7 @@ function HabitDashboard() {
                       <DailyGoalsCard
                         goals={visibleGoals}
                         onSeeAll={() => setActiveSection('Goals')}
-                        onIncrementGoal={(id) => void incrementGoal(id, 1)}
+                        onIncrementGoal={(id) => incrementGoal(id, 1)}
                         onSelectGoal={(goal) =>
                           setDrawerPayload({ kind: 'goal', goalId: goal.id })
                         }
@@ -194,7 +196,6 @@ function HabitDashboard() {
                     </motion.div>
                   </div>
 
-                  {/* Bottom Full-Width Consistency Chart */}
                   <motion.div
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -221,16 +222,17 @@ function HabitDashboard() {
                   <SectionView
                     section={activeSection}
                     workspaceTab={activeTab}
-                    user={user}
-                    authError={authError}
+                    profileName={profileName}
                     habits={habits}
                     goals={goals}
+                    history={history}
+                    statusMessage={statusMessage}
                     onBackToDashboard={() => {
                       setActiveSection('Overview');
                       setActiveTab('Today');
                     }}
-                    onToggleHabit={(id) => void toggleHabit(id)}
-                    onIncrementGoal={(id) => void incrementGoal(id, 1)}
+                    onToggleHabit={toggleHabit}
+                    onIncrementGoal={(id) => incrementGoal(id, 1)}
                     onSelectHabit={(habit) =>
                       setDrawerPayload({ kind: 'habit', habitId: habit.id })
                     }
@@ -238,9 +240,11 @@ function HabitDashboard() {
                       setDrawerPayload({ kind: 'goal', goalId: goal.id })
                     }
                     onOpenCreate={(mode) => setDrawerPayload({ kind: 'create', mode })}
-                    onSignIn={() => void handleSignIn()}
-                    onSignOut={() => void handleSignOut()}
-                    onImportStarter={() => void importStarterRoutine()}
+                    onUpdateProfileName={updateProfileName}
+                    onStartNewDay={startNewDay}
+                    onRestoreStarter={restoreStarterRoutine}
+                    onExportBackup={exportBackup}
+                    onImportBackupJson={importBackupJson}
                   />
                 </motion.div>
               )}
@@ -255,10 +259,10 @@ function HabitDashboard() {
           signals={COACH_SIGNALS}
           onClose={() => setDrawerPayload(null)}
           onSwitchPayload={setDrawerPayload}
-          onToggleHabit={(id) => void toggleHabit(id)}
-          onDeleteHabit={(id) => void deleteHabit(id)}
-          onStepGoal={(id, mult) => void incrementGoal(id, mult)}
-          onDeleteGoal={(id) => void deleteGoal(id)}
+          onToggleHabit={toggleHabit}
+          onDeleteHabit={deleteHabit}
+          onStepGoal={incrementGoal}
+          onDeleteGoal={deleteGoal}
           onCreateHabit={createHabit}
           onCreateGoal={createGoal}
         />

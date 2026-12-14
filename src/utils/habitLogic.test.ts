@@ -7,12 +7,15 @@ import {
   INITIAL_HABITS,
 } from '../data/habitData';
 import {
+  advanceToNewDay,
   answerCoachQuery,
   applyHabitToggle,
   buildSmoothChartPaths,
   calculateDailyMomentum,
   filterHabits,
   getGoalProgressPct,
+  parseAndValidateBackupPayload,
+  serializeBackupPayload,
   stepDailyGoal,
   validateDailyGoalInput,
   validateHabitInput,
@@ -39,7 +42,7 @@ test('applyHabitToggle increments and decrements streak and consistency accurate
 });
 
 test('stepDailyGoal increments currentValue and updates completion percentage', () => {
-  const focus = INITIAL_DAILY_GOALS[0]; // 3.5 / 4h step 0.5
+  const focus = INITIAL_DAILY_GOALS[0];
   const updated = stepDailyGoal(focus, 1);
   assert.equal(updated.currentValue, 4);
   assert.equal(getGoalProgressPct(updated), 100);
@@ -74,6 +77,29 @@ test('validateHabitInput and validateDailyGoalInput enforce blueprint boundaries
   if (goodGoal.ok) {
     assert.equal(goodGoal.value.codeTag, 'MED-05');
   }
+});
+
+test('advanceToNewDay archives score, resets daily flags, and preserves active streaks', () => {
+  const next = advanceToNewDay(INITIAL_HABITS, INITIAL_DAILY_GOALS, [], '2026-12-14');
+  assert.equal(next.history.length, 1);
+  assert.equal(next.history[0].dateKey, '2026-12-14');
+  assert.ok(next.habits.every((h) => h.completedToday === false));
+  assert.equal(next.habits[0].streakDays, INITIAL_HABITS[0].streakDays);
+  assert.equal(next.habits[2].streakDays, 0); // was incomplete
+  assert.ok(next.goals.every((g) => g.currentValue === 0));
+});
+
+test('serializeBackupPayload and parseAndValidateBackupPayload round-trip safely and reject invalid JSON', () => {
+  const raw = serializeBackupPayload('Nadia Rachel', INITIAL_HABITS, INITIAL_DAILY_GOALS, []);
+  const parsed = parseAndValidateBackupPayload(raw);
+  assert.equal(parsed.ok, true);
+  if (parsed.ok) {
+    assert.equal(parsed.data.habits.length, INITIAL_HABITS.length);
+    assert.equal(parsed.data.goals.length, INITIAL_DAILY_GOALS.length);
+  }
+
+  const invalid = parseAndValidateBackupPayload('{"version": 99}');
+  assert.equal(invalid.ok, false);
 });
 
 test('buildSmoothChartPaths maps consistency series and answerCoachQuery matches habits', () => {

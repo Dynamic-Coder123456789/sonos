@@ -40,9 +40,6 @@ export default defineConfig(() => {
         'react-dom',
         'motion/react',
         'lucide-react',
-        'firebase/app',
-        'firebase/auth',
-        'firebase/firestore',
       ],
     },
     server: {

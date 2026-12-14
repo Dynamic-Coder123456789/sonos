@@ -1,4 +1,3 @@
-import type { User } from 'firebase/auth';
 import { Bell, Menu, Plus, Search, Settings } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState, type FormEvent } from 'react';
@@ -11,7 +10,7 @@ import type {
 import { formatGoalValue } from '../utils/habitLogic';
 
 interface HeaderProps {
-  user: User | null;
+  profileName: string;
   activeTab: WorkspaceTab;
   onSelectTab: (tab: WorkspaceTab) => void;
   searchQuery: string;
@@ -31,7 +30,7 @@ const SPRING_BTN = { type: 'spring', stiffness: 460, damping: 28 } as const;
 const SPRING_PILL = { type: 'spring', stiffness: 400, damping: 30 } as const;
 
 export function Header({
-  user,
+  profileName,
   activeTab,
   onSelectTab,
   searchQuery,
@@ -47,10 +46,13 @@ export function Header({
 }: HeaderProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
 
-  const firstName = user?.displayName?.split(' ')[0] || 'Nadia';
-  const fullName = user?.displayName || 'Nadia Rachel';
-  const subtitleEmail = user?.email || 'Local mode · Sign in';
-  const avatarSrc = user?.photoURL || '/assets/nadia-avatar.png';
+  const firstName = profileName.split(' ')[0] || 'Nadia';
+  const initials = profileName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('') || 'NR';
 
   const dueHabits = habits.filter((h) => !h.completedToday);
   const openGoals = goals.filter((g) => g.currentValue < g.targetValue);
@@ -129,7 +131,7 @@ export function Header({
             whileTap={{ scale: 0.93 }}
             transition={SPRING_BTN}
             onClick={() => onOpenSection('Settings')}
-            aria-label="Open settings and cloud sync"
+            aria-label="Open local storage and backup settings"
             className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-[#0B090B] border border-white/[0.08] text-[#E6E0E5] hover:border-white/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C99BB9]"
           >
             <Settings className="h-4 w-4 sm:h-[17px] sm:w-[17px]" strokeWidth={1.7} />
@@ -141,30 +143,28 @@ export function Header({
             whileTap={{ scale: 0.97 }}
             transition={SPRING_BTN}
             onClick={() => onOpenSection('Settings')}
-            aria-label={`${fullName} account and sync settings`}
+            aria-label={`${profileName} local profile and backup`}
             className="flex items-center gap-2.5 rounded-full py-0.5 pl-0.5 sm:pl-1 pr-0.5 sm:pr-1 text-left transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C99BB9]"
           >
             <div className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 overflow-hidden rounded-full border border-white/15 bg-[#2A2229] flex items-center justify-center">
               {!avatarFailed ? (
                 <img
-                  src={avatarSrc}
-                  alt={fullName}
+                  src="/assets/nadia-avatar.png"
+                  alt={profileName}
                   referrerPolicy="no-referrer"
                   onError={() => setAvatarFailed(true)}
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <span className="text-xs font-semibold text-[#EADCE6]">
-                  {firstName.slice(0, 2).toUpperCase()}
-                </span>
+                <span className="text-xs font-semibold text-[#EADCE6]">{initials}</span>
               )}
             </div>
             <div className="hidden sm:block leading-tight">
               <div className="text-[13px] font-medium text-[#EFEAEF] whitespace-nowrap">
-                {fullName}
+                {profileName}
               </div>
               <div className="mt-0.5 text-[11px] text-[#A69CA4] whitespace-nowrap max-w-[140px] truncate">
-                {subtitleEmail}
+                Saved on this device
               </div>
             </div>
           </motion.button>

@@ -3,11 +3,13 @@ import {
   type ChartPoint,
   type CoachSignalItem,
   type DailyGoalItem,
+  type DailyHistoryEntry,
   type HabitCadence,
   type HabitCategory,
   type HabitFilter,
   type HabitItem,
   type IconKey,
+  type LocalBackupPayload,
 } from '../data/habitData';
 
 export function calculateDailyMomentum(
@@ -228,6 +230,141 @@ export function validateDailyGoalInput(input: {
       iconKey: input.iconKey,
     },
   };
+}
+
+/**
+ * Archives today's momentum snapshot into history and resets daily completion/goal progress for a fresh day.
+ */
+export function advanceToNewDay(
+  habits: HabitItem[],
+  goals: DailyGoalItem[],
+  history: DailyHistoryEntry[],
+  dateKey: string,
+): {
+  habits: HabitItem[];
+  goals: DailyGoalItem[];
+  history: DailyHistoryEntry[];
+} {
+  const summary = calculateDailyMomentum(habits, goals);
+  const entry: DailyHistoryEntry = {
+    dateKey,
+    scorePct: summary.scorePct,
+    habitsDone: summary.habitsDone,
+    habitsTotal: summary.habitsTotal,
+    goalsDone: summary.goalsCompleted,
+    goalsTotal: summary.goalsTotal,
+  };
+
+  const nextHistory = [
+    ...history.filter((item) => item.dateKey !== dateKey),
+    entry,
+  ].slice(-365);
+
+  const nextHabits = habits.map((h) => ({
+    ...h,
+    streakDays: h.completedToday ? h.streakDays : 0,
+    completedToday: false,
+  }));
+
+  const nextGoals = goals.map((g) => ({
+    ...g,
+    currentValue: 0,
+  }));
+
+  return {
+    habits: nextHabits,
+    goals: nextGoals,
+    history: nextHistory,
+  };
+}
+
+export function serializeBackupPayload(
+  profileName: string,
+  habits: HabitItem[],
+  goals: DailyGoalItem[],
+  history: DailyHistoryEntry[],
+): string {
+  const payload: LocalBackupPayload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    profileName,
+    habits,
+    goals,
+    history,
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function parseAndValidateBackupPayload(
+  rawJson: string,
+): { ok: true; data: LocalBackupPayload } | { ok: false; error: string } {
+  try {
+    const parsed = JSON.parse(rawJson) as Partial<LocalBackupPayload>;
+    if (!parsed || typeof parsed !== 'object' || parsed.version !== 1) {
+      return { ok: false, error: 'Invalid backup file format (expected Sonos Habits v1 JSON).' };
+    }
+    if (!Array.isArray(parsed.habits) || !Array.isArray(parsed.goals)) {
+      return { ok: false, error: 'Backup file is missing habits or daily goals lists.' };
+    }
+
+    const safeProfileName =
+      typeof parsed.profileName === 'string' && parsed.profileName.trim().length > 0
+        ? parsed.profileName.trim().slice(0, BLUEPRINT_LIMITS.displayNameMax)
+        : 'Nadia Rachel';
+
+    const safeHabits: HabitItem[] = parsed.habits
+      .filter((h): h is HabitItem => Boolean(h && typeof h.id === 'string' && typeof h.name === 'string'))
+      .slice(0, 50)
+      .map((h, idx) => ({
+        id: h.id.slice(0, BLUEPRINT_LIMITS.idMaxLength),
+        ownerId: 'local',
+        name: h.name.trim().slice(0, BLUEPRINT_LIMITS.habitNameMax) || `Habit ${idx + 1}`,
+        codeLabel: (typeof h.codeLabel === 'string' ? h.codeLabel : `HAB-0${idx + 1}`).slice(0, BLUEPRINT_LIMITS.habitCodeMax),
+        category: h.category ?? 'Routine',
+        iconKey: h.iconKey ?? 'focus',
+        cadence: h.cadence ?? 'Daily',
+        completedToday: Boolean(h.completedToday),
+        streakDays: Math.max(0, Math.min(3650, Math.round(Number(h.streakDays) || 0))),
+        consistencyPct: Math.max(0, Math.min(100, Math.round(Number(h.consistencyPct) || 0))),
+        priorityRank: Math.max(1, Math.round(Number(h.priorityRank) || idx + 1)),
+      }));
+
+    const safeGoals: DailyGoalItem[] = parsed.goals
+      .filter((g): g is DailyGoalItem => Boolean(g && typeof g.id === 'string' && typeof g.title === 'string'))
+      .slice(0, 50)
+      .map((g, idx) => ({
+        id: g.id.slice(0, BLUEPRINT_LIMITS.idMaxLength),
+        ownerId: 'local',
+        title: g.title.trim().slice(0, BLUEPRINT_LIMITS.goalTitleMax) || `Goal ${idx + 1}`,
+        codeTag: (typeof g.codeTag === 'string' ? g.codeTag : `GOL-0${idx + 1}`).slice(0, BLUEPRINT_LIMITS.goalCodeMax),
+        iconKey: g.iconKey ?? 'focus',
+        currentValue: Math.max(0, Number(g.currentValue) || 0),
+        targetValue: Math.max(1, Number(g.targetValue) || 1),
+        stepValue: Math.max(0.1, Number(g.stepValue) || 1),
+        unit: (typeof g.unit === 'string' && g.unit.trim() ? g.unit.trim() : 'x').slice(0, BLUEPRINT_LIMITS.goalUnitMax),
+        status: g.status === 'archived' ? 'archived' : 'active',
+      }));
+
+    const safeHistory: DailyHistoryEntry[] = Array.isArray(parsed.history)
+      ? parsed.history
+          .filter((e): e is DailyHistoryEntry => Boolean(e && typeof e.dateKey === 'string'))
+          .slice(-365)
+      : [];
+
+    return {
+      ok: true,
+      data: {
+        version: 1,
+        exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
+        profileName: safeProfileName,
+        habits: safeHabits,
+        goals: safeGoals,
+        history: safeHistory,
+      },
+    };
+  } catch {
+    return { ok: false, error: 'Could not parse JSON backup file.' };
+  }
 }
 
 /**
